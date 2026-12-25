@@ -1,0 +1,74 @@
+! Episode 12: VLANs and access ports
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Create the VLANs =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+end
+show vlan brief
+            
+configure terminal
+vlan 10
+name Staff
+vlan 20
+name Guests
+end
+show vlan brief
+            
+
+! ===== Step 2 - SW1: Give the ports to the VLANs =====
+configure terminal
+interface range Gi1/0/1 - 2
+description Staff PC
+switchport mode access
+switchport access vlan 10
+interface range Gi1/0/3 - 4
+description Guest PC
+switchport mode access
+switchport access vlan 20
+end
+show vlan brief
+            
+show interfaces status
+            
+
+! ===== Step 3 - PC1: Test =====
+ping 10.20.10.12
+ping 10.20.20.13
+
+! ===== Step 4 - SW1: Fault 1: PC2 in the wrong VLAN =====
+configure terminal
+interface Gi1/0/2
+switchport access vlan 20
+end
+show interfaces status
+            
+
+! ===== Step 5 - PC1: See fault 1 =====
+ping 10.20.10.12
+
+! ===== Step 6 - SW1: Repair it. Fault 2: the VLAN is deleted =====
+configure terminal
+interface Gi1/0/2
+switchport access vlan 10
+exit
+no vlan 10
+end
+show vlan brief
+            
+show interfaces Gi1/0/1 switchport
+            
+
+! ===== Step 7 - SW1: Repair it =====
+configure terminal
+vlan 10
+name Staff
+end
+show vlan brief
+            

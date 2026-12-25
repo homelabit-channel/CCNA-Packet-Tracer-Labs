@@ -1,0 +1,41 @@
+! Episode 09: Packets and ports
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Prepare the switch =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface vlan 1
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+end
+
+! ===== Step 2 - By hand: Services on DEB01 =====
+! On DEB01, tab Services:
+! 1. HTTP on, HTTPS on.
+! 2. DNS on. Add an A record: example.com = 10.20.10.70.
+
+! ===== Step 3 - PC1: Test the services =====
+ping 10.20.10.70
+nslookup example.com
+netstat
+
+! ===== Step 4 - By hand: The TCP handshake in Simulation Mode =====
+! 1. Click Simulation. In Edit Filters, leave only TCP, HTTP and DNS on.
+! 2. On PC1: Desktop, Web Browser, open http://10.20.10.70.
+! 3. Click the packets, and read the flags in the tab Outbound PDU Details.
+! 4. Now open http://example.com, and compare.
+
+! ===== Step 5 - By hand: Fault: the service is off =====
+! 1. On DEB01, switch HTTP off.
+! 2. On PC1, open http://10.20.10.70 again.
+! 3. Ping 10.20.10.70 from PC1.
+
+! ===== Step 6 - By hand: Repair it =====
+! Switch HTTP on again on DEB01. The page opens.

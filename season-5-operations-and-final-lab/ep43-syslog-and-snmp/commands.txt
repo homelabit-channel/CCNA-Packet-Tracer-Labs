@@ -1,0 +1,81 @@
+! Episode 43: Syslog and SNMP
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - By hand: Services on DEB01 =====
+! On DEB01, tab Services:
+! 1. SYSLOG on.
+! 2. NTP on. Check the date and the time.
+
+! ===== Step 2 - SW1: Prepare SW1 with time and syslog =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+vlan 10
+name Staff
+exit
+vlan 99
+name Mgmt
+exit
+interface Gi1/0/1
+description PC1
+switchport mode access
+switchport access vlan 10
+exit
+interface Gi1/0/10
+description DEB01
+switchport mode access
+switchport access vlan 99
+exit
+interface vlan 10
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+exit
+interface vlan 99
+ip address 10.20.99.1 255.255.255.0
+no shutdown
+exit
+clock timezone ICT 7
+ntp server 10.20.99.70
+service timestamps log datetime msec
+logging buffered 64000
+logging host 10.20.99.70
+logging trap informational
+logging facility local6
+logging on
+end
+
+! ===== Step 3 - By hand: Wait =====
+! Wait 5 minutes. The clock needs this time. Fast Forward Time helps.
+
+! ===== Step 4 - SW1: Is the time correct? =====
+show clock
+            
+show ntp status
+            
+
+! ===== Step 5 - SW1: Make some messages =====
+configure terminal
+interface Gi1/0/1
+shutdown
+no shutdown
+end
+show logging
+            
+
+! ===== Step 6 - By hand: Read them on the log server =====
+! On DEB01, tab Services, SYSLOG: read the messages.
+
+! ===== Step 7 - SW1: SNMP version 3 =====
+configure terminal
+snmp-server group MONITOR v3 priv
+snmp-server user nms MONITOR v3 auth sha LabAuth123 priv aes 128 LabPriv123
+end
+show snmp user
+            

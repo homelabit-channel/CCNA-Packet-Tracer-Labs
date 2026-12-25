@@ -1,0 +1,138 @@
+! Episode 33: NAT and PAT
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Prepare SW1 =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+end
+
+! ===== Step 2 - R1: Prepare R1 =====
+enable
+configure terminal
+hostname R1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface Gi0/0/1
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+exit
+interface Gi0/0/0
+ip address 203.0.113.2 255.255.255.0
+no shutdown
+exit
+interface Gi0/0/1
+ip nat inside
+interface Gi0/0/0
+ip nat outside
+end
+
+! ===== Step 3 - R1: Lab 1: static NAT =====
+configure terminal
+ip nat inside source static 10.20.10.80 203.0.113.10
+ip nat inside source static tcp 10.20.10.80 443 203.0.113.2 443
+end
+show ip nat translations
+            
+
+! ===== Step 4 - By hand: Wait =====
+! Wait 30 seconds.
+
+! ===== Step 5 - PC9: From outside to the server =====
+ping 203.0.113.10
+
+! ===== Step 6 - R1: Lab 2: a pool =====
+configure terminal
+ip access-list standard NAT-USERS
+permit 10.20.10.0 0.0.0.255
+exit
+ip nat pool PUBLIC 203.0.113.20 203.0.113.29 netmask 255.255.255.0
+ip nat inside source list NAT-USERS pool PUBLIC
+end
+
+! ===== Step 7 - PC1: Go outside =====
+ping 203.0.113.50
+
+! ===== Step 8 - R1: See the pool. Then lab 3: PAT =====
+show ip nat translations
+            
+clear ip nat translation *
+configure terminal
+no ip nat inside source list NAT-USERS pool PUBLIC
+ip nat inside source list NAT-USERS interface Gi0/0/0 overload
+end
+
+! ===== Step 9 - PC1: Go outside again =====
+ping 203.0.113.50
+
+! ===== Step 10 - R1: See PAT =====
+show ip nat translations
+            
+show ip nat statistics
+            
+
+! ===== Step 11 - R1: Fault 1: inside and outside are exchanged =====
+configure terminal
+interface Gi0/0/1
+no ip nat inside
+ip nat outside
+interface Gi0/0/0
+no ip nat outside
+ip nat inside
+end
+clear ip nat translation *
+show ip nat statistics
+            
+
+! ===== Step 12 - PC1: See fault 1 =====
+ping 203.0.113.50
+
+! ===== Step 13 - R1: Repair it. Fault 2: a network is missing in the list =====
+configure terminal
+interface Gi0/0/1
+no ip nat outside
+ip nat inside
+interface Gi0/0/0
+no ip nat inside
+ip nat outside
+exit
+ip access-list standard NAT-USERS
+no permit 10.20.10.0 0.0.0.255
+permit 10.20.99.0 0.0.0.255
+end
+show ip access-lists NAT-USERS
+            
+
+! ===== Step 14 - PC1: See fault 2 =====
+ping 203.0.113.50
+
+! ===== Step 15 - R1: Repair it, and look at the table =====
+configure terminal
+ip access-list standard NAT-USERS
+permit 10.20.10.0 0.0.0.255
+end
+show running-config | include ip nat inside source
+            
+clear ip nat translation *
+show ip nat translations
+            
+
+! ===== Step 16 - PC1: It works again =====
+ping 203.0.113.50
+
+! ===== Step 17 - R1: The counters =====
+show ip nat translations
+            
+show ip access-lists NAT-USERS
+            
+
+! ===== Step 18 - R1: Ping from the inside port =====
+! Type ping, and answer the questions (see README.md)

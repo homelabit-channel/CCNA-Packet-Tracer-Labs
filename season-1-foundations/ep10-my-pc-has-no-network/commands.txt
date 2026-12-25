@@ -1,0 +1,80 @@
+! Episode 10: My PC has no network
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Gateway and DHCP =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface vlan 1
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+exit
+interface Gi1/0/24
+no switchport
+ip address 203.0.113.2 255.255.255.0
+no shutdown
+exit
+ip route 0.0.0.0 0.0.0.0 203.0.113.1
+ip dhcp excluded-address 10.20.10.1 10.20.10.20
+ip dhcp excluded-address 10.20.10.70
+ip dhcp pool LAB
+network 10.20.10.0 255.255.255.0
+default-router 10.20.10.1
+dns-server 10.20.10.70
+end
+
+! ===== Step 2 - R1: The internet =====
+enable
+configure terminal
+hostname R1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface Gi0/0/0
+ip address 203.0.113.1 255.255.255.0
+no shutdown
+exit
+interface Loopback9
+ip address 9.9.9.9 255.255.255.255
+exit
+ip route 10.20.10.0 255.255.255.0 203.0.113.2
+end
+
+! ===== Step 3 - By hand: DNS on DEB01 =====
+! On DEB01, tab Services: DNS on. Add an A record: example.com = 9.9.9.9.
+
+! ===== Step 4 - PC1: The five checks =====
+ipconfig /release
+ipconfig /renew
+ipconfig /all
+ping 10.20.10.1
+ping 9.9.9.9
+tracert 9.9.9.9
+nslookup example.com
+ping example.com
+
+! ===== Step 5 - By hand: Fault 1: wrong DNS server =====
+! On PC1: Desktop, IP Configuration, Static. Address 10.20.10.11, mask 255.255.255.0, gateway 10.20.10.1, DNS 10.20.10.250.
+
+! ===== Step 6 - PC1: See fault 1 =====
+ping 9.9.9.9
+ping example.com
+
+! ===== Step 7 - By hand: Fault 2: wrong gateway =====
+! Change the gateway of PC1 to 10.20.10.99.
+
+! ===== Step 8 - PC1: See fault 2 =====
+ping 10.20.10.1
+ping 9.9.9.9
+
+! ===== Step 9 - By hand: Repair it =====
+! Set PC1 to DHCP again. All five checks work.

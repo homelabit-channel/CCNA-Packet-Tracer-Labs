@@ -1,0 +1,221 @@
+! Episode 29: HSRP and VRRP
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Prepare SW1 with HSRP =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+vlan 10
+name Staff
+exit
+vlan 99
+name Mgmt
+exit
+vlan 999
+name Native-Unused
+exit
+interface Gi1/0/23
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,99
+exit
+interface Gi1/0/24
+no switchport
+ip address 10.20.255.1 255.255.255.252
+no shutdown
+exit
+interface vlan 10
+ip address 10.20.10.2 255.255.255.0
+no shutdown
+exit
+router ospf 1
+router-id 0.0.0.20
+network 10.20.0.0 0.0.255.255 area 0
+exit
+interface vlan 10
+standby version 2
+standby 10 ip 10.20.10.1
+standby 10 priority 110
+standby 10 preempt
+end
+
+! ===== Step 2 - SW2: Prepare SW2 with HSRP =====
+enable
+configure terminal
+hostname SW2
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+vlan 10
+name Staff
+exit
+vlan 99
+name Mgmt
+exit
+vlan 999
+name Native-Unused
+exit
+interface Gi1/0/23
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,99
+exit
+interface Gi1/0/24
+no switchport
+ip address 10.20.255.5 255.255.255.252
+no shutdown
+exit
+interface vlan 10
+ip address 10.20.10.3 255.255.255.0
+no shutdown
+exit
+router ospf 1
+router-id 0.0.0.30
+network 10.20.0.0 0.0.255.255 area 0
+exit
+interface Gi1/0/1
+description PC1
+switchport mode access
+switchport access vlan 10
+exit
+interface vlan 10
+standby version 2
+standby 10 ip 10.20.10.1
+standby 10 preempt
+end
+
+! ===== Step 3 - R3: Prepare R3 (a C9200L as router) =====
+enable
+configure terminal
+hostname R3
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/1
+no switchport
+ip address 10.20.255.2 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/2
+no switchport
+ip address 10.20.255.6 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.50.1 255.255.255.0
+no shutdown
+exit
+router ospf 1
+router-id 3.3.3.3
+network 10.20.0.0 0.0.255.255 area 0
+end
+
+! ===== Step 4 - By hand: Wait =====
+! Wait 60 seconds.
+
+! ===== Step 5 - SW1: Who is active? (SW1) =====
+show standby brief
+            
+show standby
+            
+
+! ===== Step 6 - SW2: Who is active? (SW2) =====
+show standby brief
+            
+
+! ===== Step 7 - PC1: The virtual MAC address. Then start an endless ping =====
+ping 10.20.10.1
+arp -a
+ping -t 10.20.50.80
+
+! ===== Step 8 - SW1: Stop the active gateway (the ping is running) =====
+configure terminal
+interface vlan 10
+shutdown
+end
+
+! ===== Step 9 - By hand: Wait =====
+! Wait 12 seconds.
+
+! ===== Step 10 - SW2: SW2 takes over =====
+show standby brief
+            
+
+! ===== Step 11 - By hand: Count the lost pings =====
+! On PC1, stop the ping with Ctrl+C. Read the number of lost pings.
+
+! ===== Step 12 - SW1: Bring it back, and track the uplink =====
+configure terminal
+interface vlan 10
+no shutdown
+standby 10 track GigabitEthernet1/0/24
+standby 10 priority 105
+end
+
+! ===== Step 13 - By hand: Wait =====
+! Wait 30 seconds.
+
+! ===== Step 14 - SW1: Look at the tracking, then close the uplink =====
+show standby
+            
+configure terminal
+interface Gi1/0/24
+shutdown
+end
+
+! ===== Step 15 - By hand: Wait =====
+! Wait 20 seconds.
+
+! ===== Step 16 - SW1: 95 is lower than 100. Then bring it back =====
+show standby brief
+            
+configure terminal
+interface Gi1/0/24
+no shutdown
+end
+
+! ===== Step 17 - SW1: VRRP on SW1 (the short form) =====
+configure terminal
+interface vlan 10
+no standby 10 ip
+vrrp 10 ip 10.20.10.1
+vrrp 10 priority 110
+end
+
+! ===== Step 18 - SW2: VRRP on SW2 (the short form) =====
+configure terminal
+interface vlan 10
+no standby 10 ip
+vrrp 10 ip 10.20.10.1
+end
+
+! ===== Step 19 - By hand: Wait =====
+! Wait 20 seconds.
+
+! ===== Step 20 - SW1: The status on SW1 =====
+show vrrp brief
+            
+show vrrp
+            
+
+! ===== Step 21 - SW2: The status on SW2 =====
+show vrrp brief
+            
+
+! ===== Step 22 - PC1: The new virtual MAC address =====
+ping 10.20.10.1
+arp -a

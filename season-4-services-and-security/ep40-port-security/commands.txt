@@ -1,0 +1,86 @@
+! Episode 40: Port security
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Prepare SW1 with port security =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+vlan 10
+name Staff
+exit
+interface Gi1/0/1
+description PC1
+switchport mode access
+switchport access vlan 10
+exit
+interface vlan 10
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+exit
+interface Gi1/0/1
+switchport port-security maximum 1
+switchport port-security mac-address sticky
+switchport port-security violation shutdown
+switchport port-security
+end
+
+! ===== Step 2 - PC1: PC1 talks, so the switch learns it =====
+ping 10.20.10.1
+
+! ===== Step 3 - SW1: The switch knows PC1 =====
+show running-config
+            
+show port-security interface Gi1/0/1
+            
+show port-security address
+            
+
+! ===== Step 4 - By hand: The stranger =====
+! Delete the cable of PC1. Connect PC2 to SW1 Gi1/0/1. Wait 30 seconds.
+
+! ===== Step 5 - PC2: The stranger talks =====
+ping 10.20.10.1
+
+! ===== Step 6 - SW1: The port is closed =====
+show interfaces status
+            
+show port-security
+            
+show port-security interface Gi1/0/1
+            
+show interfaces status
+            
+show logging | include PSECURE
+            
+
+! ===== Step 7 - By hand: Bring PC1 back =====
+! Delete the cable of PC2. Connect PC1 to SW1 Gi1/0/1 again.
+
+! ===== Step 8 - SW1: Open the port =====
+configure terminal
+interface Gi1/0/1
+shutdown
+no shutdown
+end
+show interfaces status
+            
+
+! ===== Step 9 - SW1: Storm control =====
+configure terminal
+interface Gi1/0/1
+storm-control broadcast level 5.00
+storm-control multicast level 1.00
+storm-control action trap
+end
+show storm-control
+            
+show storm-control broadcast
+            
+show interfaces Gi1/0/1 | include broadcasts
+            

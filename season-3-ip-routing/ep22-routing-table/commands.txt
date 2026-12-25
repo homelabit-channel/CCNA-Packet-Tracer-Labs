@@ -1,0 +1,144 @@
+! Episode 22: Routing table
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - R1: Prepare R1 =====
+enable
+configure terminal
+hostname R1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/2
+no switchport
+ip address 10.20.255.1 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/3
+no switchport
+ip address 10.20.255.9 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+exit
+router ospf 1
+router-id 1.1.1.1
+network 10.20.255.1 0.0.0.0 area 0
+network 10.20.255.9 0.0.0.0 area 0
+network 10.20.10.1 0.0.0.0 area 0
+exit
+interface Gi1/0/2
+ip ospf network point-to-point
+exit
+interface Gi1/0/3
+ip ospf network point-to-point
+exit
+ip route 0.0.0.0 0.0.0.0 Gi1/0/3 10.20.255.10
+ip route 10.20.50.128 255.255.255.128 10.20.255.2
+end
+
+! ===== Step 2 - R2: Prepare R2 =====
+enable
+configure terminal
+hostname R2
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/1
+no switchport
+ip address 10.20.255.2 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/3
+no switchport
+ip address 10.20.255.5 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.40.1 255.255.255.0
+no shutdown
+exit
+router ospf 1
+router-id 2.2.2.2
+network 10.20.255.2 0.0.0.0 area 0
+network 10.20.255.5 0.0.0.0 area 0
+network 10.20.40.1 0.0.0.0 area 0
+exit
+interface Gi1/0/1
+ip ospf network point-to-point
+exit
+interface Gi1/0/3
+ip ospf network point-to-point
+exit
+ip route 10.20.50.128 255.255.255.128 10.20.255.6
+end
+
+! ===== Step 3 - R3: Prepare R3 =====
+enable
+configure terminal
+hostname R3
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/1
+no switchport
+ip address 10.20.255.10 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/2
+no switchport
+ip address 10.20.255.6 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.50.1 255.255.255.0
+no shutdown
+exit
+router ospf 1
+router-id 3.3.3.3
+network 10.20.255.10 0.0.0.0 area 0
+network 10.20.255.6 0.0.0.0 area 0
+network 10.20.50.1 0.0.0.0 area 0
+exit
+interface Gi1/0/1
+ip ospf network point-to-point
+exit
+interface Gi1/0/2
+ip ospf network point-to-point
+end
+
+! ===== Step 4 - By hand: Wait =====
+! Wait one minute for the neighbors.
+
+! ===== Step 5 - R1: Read the table on R1 =====
+show ip route
+            
+show ip route static
+            
+show ip route 10.20.50.80
+            
+show ip route 10.20.50.200
+            
+traceroute 10.20.50.80
+
+! ===== Step 6 - R2: The table on R2 =====
+show ip route
+            
+
+! ===== Step 7 - R3: The table on R3 =====
+show ip route
+            

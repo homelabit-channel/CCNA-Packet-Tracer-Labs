@@ -1,0 +1,186 @@
+! Episode 16: Spanning Tree
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Prepare SW1 =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+vlan 10
+name Staff
+exit
+vlan 20
+name Guests
+exit
+vlan 30
+name Voice
+exit
+vlan 99
+name Mgmt
+exit
+vlan 999
+name Native-Unused
+exit
+interface Gi1/0/23
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,99
+exit
+interface Gi1/0/24
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,99
+exit
+interface Gi1/0/1
+description PC5
+switchport mode access
+switchport access vlan 10
+end
+
+! ===== Step 2 - SW2: Prepare SW2 =====
+enable
+configure terminal
+hostname SW2
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+vlan 10
+name Staff
+exit
+vlan 20
+name Guests
+exit
+vlan 30
+name Voice
+exit
+vlan 99
+name Mgmt
+exit
+vlan 999
+name Native-Unused
+exit
+interface Gi1/0/23
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,99
+exit
+interface Gi1/0/22
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,99
+end
+
+! ===== Step 3 - SW3: Prepare SW3 =====
+enable
+configure terminal
+hostname SW3
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+vlan 10
+name Staff
+exit
+vlan 20
+name Guests
+exit
+vlan 30
+name Voice
+exit
+vlan 99
+name Mgmt
+exit
+vlan 999
+name Native-Unused
+exit
+interface Gi1/0/24
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,99
+exit
+interface Gi1/0/22
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,99
+exit
+interface Gi1/0/1
+description PC1
+switchport mode access
+switchport access vlan 10
+end
+
+! ===== Step 4 - By hand: Wait =====
+! Wait one minute, until the link lights are green.
+
+! ===== Step 5 - SW1: Who is the root? (SW1) =====
+show spanning-tree vlan 10
+            
+
+! ===== Step 6 - SW2: Who is the root? (SW2) =====
+show spanning-tree vlan 10
+            
+
+! ===== Step 7 - SW3: Who is the root? (SW3) =====
+show spanning-tree vlan 10
+            
+
+! ===== Step 8 - SW1: Make SW1 the root =====
+configure terminal
+spanning-tree vlan 10,20,30,99 root primary
+end
+show spanning-tree vlan 10
+            
+
+! ===== Step 9 - SW2: Make SW2 the second one =====
+configure terminal
+spanning-tree vlan 10,20,30,99 root secondary
+end
+show spanning-tree vlan 10
+            
+
+! ===== Step 10 - SW3: Before the cable is pulled =====
+show spanning-tree vlan 10
+            
+
+! ===== Step 11 - PC1: Start this ping, and let it run =====
+ping -t 10.20.10.15
+
+! ===== Step 12 - SW1: Pull the cable SW1 to SW3 =====
+configure terminal
+interface Gi1/0/24
+shutdown
+end
+
+! ===== Step 13 - SW3: After the cable is pulled (count the lost pings, then Ctrl+C on PC1) =====
+show spanning-tree vlan 10
+            
+
+! ===== Step 14 - SW1: Connect it again, and set the priority by hand on SW1 =====
+configure terminal
+interface Gi1/0/24
+no shutdown
+exit
+spanning-tree vlan 10,20,30,99 priority 4096
+end
+show spanning-tree vlan 10
+            
+
+! ===== Step 15 - SW2: Set the priority by hand on SW2 =====
+configure terminal
+spanning-tree vlan 10,20,30,99 priority 8192
+end
+
+! ===== Step 16 - By hand: Wait =====
+! Wait 50 seconds.
+
+! ===== Step 17 - SW3: The final picture =====
+show spanning-tree vlan 10
+            

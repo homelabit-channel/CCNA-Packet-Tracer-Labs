@@ -1,0 +1,46 @@
+! Episode 05: Switches, MAC and ARP
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Prepare the switch, empty the table =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface Gi1/0/1
+description PC1
+interface Gi1/0/2
+description PC2
+exit
+interface vlan 1
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+end
+clear mac address-table dynamic
+show mac address-table dynamic
+            
+
+! ===== Step 2 - PC1: ARP on the PC =====
+arp -a
+ping -n 1 10.20.10.12
+arp -a
+arp -d
+
+! ===== Step 3 - SW1: Find a computer: address, MAC, port =====
+show mac address-table dynamic
+            
+show mac address-table interface Gi1/0/1
+            
+show mac address-table interface Gi1/0/2
+            
+show interfaces status
+            
+ping 10.20.10.12
+
+! ===== Step 4 - SW1: ARP on the switch =====
+show ip arp
+            

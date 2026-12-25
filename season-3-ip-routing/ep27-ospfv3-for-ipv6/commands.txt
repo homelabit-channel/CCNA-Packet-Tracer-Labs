@@ -1,0 +1,243 @@
+! Episode 27: OSPFv3 for IPv6
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - R1: Prepare R1 with IPv6 =====
+enable
+configure terminal
+hostname R1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/2
+no switchport
+ip address 10.20.255.1 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/3
+no switchport
+ip address 10.20.255.9 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+exit
+router ospf 1
+router-id 1.1.1.1
+network 10.20.255.1 0.0.0.0 area 0
+network 10.20.255.9 0.0.0.0 area 0
+network 10.20.10.1 0.0.0.0 area 0
+exit
+interface Gi1/0/2
+ip ospf network point-to-point
+exit
+interface Gi1/0/3
+ip ospf network point-to-point
+exit
+ipv6 unicast-routing
+interface Gi1/0/2
+ipv6 address 2001:db8:20:ff12::1/64
+ipv6 address fe80::1 link-local
+exit
+interface Gi1/0/3
+ipv6 address 2001:db8:20:ff13::1/64
+ipv6 address fe80::1 link-local
+exit
+interface Gi1/0/10
+ipv6 address 2001:db8:20:10::1/64
+ipv6 address fe80::1 link-local
+end
+
+! ===== Step 2 - R2: Prepare R2 with IPv6 =====
+enable
+configure terminal
+hostname R2
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/1
+no switchport
+ip address 10.20.255.2 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/3
+no switchport
+ip address 10.20.255.5 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.40.1 255.255.255.0
+no shutdown
+exit
+router ospf 1
+router-id 2.2.2.2
+network 10.20.255.2 0.0.0.0 area 0
+network 10.20.255.5 0.0.0.0 area 0
+network 10.20.40.1 0.0.0.0 area 0
+exit
+interface Gi1/0/1
+ip ospf network point-to-point
+exit
+interface Gi1/0/3
+ip ospf network point-to-point
+exit
+ipv6 unicast-routing
+interface Gi1/0/1
+ipv6 address 2001:db8:20:ff12::2/64
+ipv6 address fe80::2 link-local
+exit
+interface Gi1/0/3
+ipv6 address 2001:db8:20:ff23::2/64
+ipv6 address fe80::2 link-local
+exit
+interface Gi1/0/10
+ipv6 address 2001:db8:20:40::1/64
+ipv6 address fe80::2 link-local
+end
+
+! ===== Step 3 - R3: Prepare R3 with IPv6 =====
+enable
+configure terminal
+hostname R3
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/1
+no switchport
+ip address 10.20.255.10 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/2
+no switchport
+ip address 10.20.255.6 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.50.1 255.255.255.0
+no shutdown
+exit
+router ospf 1
+router-id 3.3.3.3
+network 10.20.255.10 0.0.0.0 area 0
+network 10.20.255.6 0.0.0.0 area 0
+network 10.20.50.1 0.0.0.0 area 0
+exit
+interface Gi1/0/1
+ip ospf network point-to-point
+exit
+interface Gi1/0/2
+ip ospf network point-to-point
+exit
+ipv6 unicast-routing
+interface Gi1/0/1
+ipv6 address 2001:db8:20:ff13::3/64
+ipv6 address fe80::3 link-local
+exit
+interface Gi1/0/2
+ipv6 address 2001:db8:20:ff23::3/64
+ipv6 address fe80::3 link-local
+exit
+interface Gi1/0/10
+ipv6 address 2001:db8:20:50::1/64
+ipv6 address fe80::3 link-local
+end
+
+! ===== Step 4 - By hand: Wait =====
+! Wait 10 seconds.
+
+! ===== Step 5 - R1: Ping the neighbor =====
+ping 2001:db8:20:ff12::2
+
+! ===== Step 6 - R1: OSPFv3 on R1 =====
+configure terminal
+ipv6 router ospf 1
+router-id 1.1.1.1
+exit
+interface Gi1/0/2
+ipv6 ospf 1 area 0
+ipv6 ospf network point-to-point
+exit
+interface Gi1/0/3
+ipv6 ospf 1 area 0
+ipv6 ospf network point-to-point
+exit
+interface Gi1/0/10
+ipv6 ospf 1 area 0
+exit
+ipv6 router ospf 1
+passive-interface Gi1/0/10
+end
+
+! ===== Step 7 - R2: OSPFv3 on R2 =====
+configure terminal
+ipv6 router ospf 1
+router-id 2.2.2.2
+exit
+interface Gi1/0/1
+ipv6 ospf 1 area 0
+ipv6 ospf network point-to-point
+exit
+interface Gi1/0/3
+ipv6 ospf 1 area 0
+ipv6 ospf network point-to-point
+exit
+interface Gi1/0/10
+ipv6 ospf 1 area 0
+end
+
+! ===== Step 8 - R3: OSPFv3 on R3. Fault: the LAN port is forgotten =====
+configure terminal
+ipv6 router ospf 1
+router-id 3.3.3.3
+exit
+interface Gi1/0/1
+ipv6 ospf 1 area 0
+ipv6 ospf network point-to-point
+exit
+interface Gi1/0/2
+ipv6 ospf 1 area 0
+ipv6 ospf network point-to-point
+end
+show ipv6 ospf interface brief
+            
+show ipv6 ospf interface
+            
+
+! ===== Step 9 - By hand: Wait =====
+! Wait 60 seconds.
+
+! ===== Step 10 - R1: Look at it: one network is missing =====
+show ipv6 ospf neighbor
+            
+show ipv6 route ospf
+            
+
+! ===== Step 11 - R3: Repair it =====
+configure terminal
+interface Gi1/0/10
+ipv6 ospf 1 area 0
+end
+
+! ===== Step 12 - By hand: Wait =====
+! Wait 15 seconds.
+
+! ===== Step 13 - R1: Now all networks are here =====
+show ipv6 route ospf
+            
+
+! ===== Step 14 - PC1: Test =====
+ping 2001:db8:20:50::80
+tracert 2001:db8:20:50::80

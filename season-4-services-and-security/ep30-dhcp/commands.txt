@@ -1,0 +1,214 @@
+! Episode 30: DHCP
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Prepare SW1 with two pools =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+vlan 50
+name Servers
+exit
+vlan 10
+name Staff
+exit
+vlan 20
+name Guests
+exit
+interface Gi1/0/1
+description Staff PC
+switchport mode access
+switchport access vlan 10
+exit
+interface Gi1/0/3
+description Guest PC
+switchport mode access
+switchport access vlan 20
+exit
+interface Gi1/0/10
+description SRV1
+switchport mode access
+switchport access vlan 50
+exit
+interface vlan 10
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+exit
+interface vlan 20
+ip address 10.20.20.1 255.255.255.0
+no shutdown
+exit
+interface vlan 50
+ip address 10.20.50.1 255.255.255.0
+no shutdown
+exit
+ip dhcp excluded-address 10.20.10.1 10.20.10.20
+ip dhcp excluded-address 10.20.20.1 10.20.20.20
+ip dhcp pool STAFF
+network 10.20.10.0 255.255.255.0
+default-router 10.20.10.1
+dns-server 10.20.10.70
+domain-name homelabit.local
+lease 1
+exit
+ip dhcp pool GUEST
+network 10.20.20.0 255.255.255.0
+default-router 10.20.20.1
+dns-server 9.9.9.9
+lease 0 4
+end
+
+! ===== Step 2 - By hand: Wait =====
+! Wait 30 seconds.
+
+! ===== Step 3 - PC1: Ask for an address =====
+ipconfig /renew
+ipconfig /all
+
+! ===== Step 4 - PC3: Ask for an address =====
+ipconfig /renew
+
+! ===== Step 5 - SW1: Look at the server =====
+show ip dhcp binding
+            
+show ip dhcp pool STAFF
+            
+show ip dhcp pool
+            
+show ip dhcp conflict
+            
+
+! ===== Step 6 - By hand: A DHCP server on SRV1 =====
+! On SRV1, tab Services, DHCP on. Add two pools:
+! | Pool | Gateway | DNS | Start address | Mask | Users |
+! |---|---|---|---|---|---|
+! | STAFF | 10.20.10.1 | 10.20.10.70 | 10.20.10.100 | 255.255.255.0 | 50 |
+! | GUEST | 10.20.20.1 | 9.9.9.9 | 10.20.20.100 | 255.255.255.0 | 50 |
+
+! ===== Step 7 - SW1: Relay =====
+configure terminal
+no ip dhcp pool STAFF
+no ip dhcp pool GUEST
+interface vlan 10
+ip helper-address 10.20.50.80
+interface vlan 20
+ip helper-address 10.20.50.80
+end
+show ip interface vlan 10 | include elper
+            
+ping 10.20.50.80
+
+! ===== Step 8 - PC1: The address comes from far away =====
+ipconfig /release
+ipconfig /renew
+
+! ===== Step 9 - ISP: The provider =====
+enable
+configure terminal
+hostname ISP
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface Gi0/0/0
+ip address 203.0.113.1 255.255.255.0
+no shutdown
+exit
+ip dhcp excluded-address 203.0.113.1 203.0.113.19
+ip dhcp pool WAN
+network 203.0.113.0 255.255.255.0
+default-router 203.0.113.1
+end
+
+! ===== Step 10 - R1: A router as a client =====
+enable
+configure terminal
+hostname R1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface Gi0/0/0
+ip address dhcp
+no shutdown
+end
+
+! ===== Step 11 - By hand: Wait =====
+! Wait 20 seconds.
+
+! ===== Step 12 - R1: Did it get an address? =====
+show ip interface brief
+            
+show ip route
+            
+
+! ===== Step 13 - SW1: Fault 1: wrong gateway in the pool =====
+configure terminal
+interface vlan 10
+no ip helper-address 10.20.50.80
+exit
+ip dhcp pool STAFF
+network 10.20.10.0 255.255.255.0
+default-router 10.20.10.254
+end
+show running-config | section dhcp
+            
+
+! ===== Step 14 - PC1: See fault 1 =====
+ipconfig /release
+ipconfig /renew
+ping 10.20.20.1
+
+! ===== Step 15 - SW1: Repair it. Fault 2: no address is left =====
+configure terminal
+ip dhcp pool STAFF
+default-router 10.20.10.1
+exit
+ip dhcp excluded-address 10.20.10.1 10.20.10.254
+end
+
+! ===== Step 16 - PC1: See fault 2 =====
+ipconfig /release
+ipconfig /renew
+
+! ===== Step 17 - SW1: Repair it. Fault 3: wrong VLAN =====
+show ip dhcp pool STAFF
+            
+configure terminal
+no ip dhcp excluded-address 10.20.10.1 10.20.10.254
+no ip dhcp pool STAFF
+ip dhcp pool STAFF
+network 10.20.10.0 255.255.255.0
+default-router 10.20.10.1
+dns-server 10.20.10.70
+exit
+interface Gi1/0/3
+switchport access vlan 10
+end
+show interfaces status
+            
+
+! ===== Step 18 - By hand: Wait =====
+! Wait 30 seconds.
+
+! ===== Step 19 - PC3: See fault 3 =====
+ipconfig /release
+ipconfig /renew
+
+! ===== Step 20 - SW1: Repair it =====
+configure terminal
+interface Gi1/0/3
+switchport access vlan 20
+exit
+ip dhcp pool GUEST
+network 10.20.20.0 255.255.255.0
+default-router 10.20.20.1
+end

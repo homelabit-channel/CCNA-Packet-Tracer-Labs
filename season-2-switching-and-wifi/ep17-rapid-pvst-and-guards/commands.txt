@@ -1,0 +1,192 @@
+! Episode 17: Rapid PVST+ and guards
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Prepare SW1 =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+vlan 10
+name Staff
+exit
+vlan 20
+name Guests
+exit
+vlan 30
+name Voice
+exit
+vlan 99
+name Mgmt
+exit
+vlan 999
+name Native-Unused
+exit
+interface Gi1/0/23
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,99
+exit
+interface Gi1/0/24
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,99
+exit
+spanning-tree vlan 10,20,30,99 priority 4096
+spanning-tree mode rapid-pvst
+end
+show spanning-tree summary
+            
+
+! ===== Step 2 - SW2: Prepare SW2 =====
+enable
+configure terminal
+hostname SW2
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+vlan 10
+name Staff
+exit
+vlan 20
+name Guests
+exit
+vlan 30
+name Voice
+exit
+vlan 99
+name Mgmt
+exit
+vlan 999
+name Native-Unused
+exit
+interface Gi1/0/23
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,99
+exit
+interface Gi1/0/22
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,99
+exit
+spanning-tree vlan 10,20,30,99 priority 8192
+spanning-tree mode rapid-pvst
+end
+
+! ===== Step 3 - SW3: Prepare SW3 =====
+enable
+configure terminal
+hostname SW3
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+vlan 10
+name Staff
+exit
+vlan 20
+name Guests
+exit
+vlan 30
+name Voice
+exit
+vlan 99
+name Mgmt
+exit
+vlan 999
+name Native-Unused
+exit
+interface Gi1/0/24
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,99
+exit
+interface Gi1/0/22
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,99
+exit
+interface Gi1/0/1
+description PC1
+switchport mode access
+switchport access vlan 10
+exit
+interface Gi1/0/5
+description Desk 5
+switchport mode access
+switchport access vlan 10
+exit
+spanning-tree mode rapid-pvst
+end
+
+! ===== Step 4 - SW1: Look at the ports =====
+show spanning-tree vlan 10
+            
+
+! ===== Step 5 - SW3: PortFast and BPDU Guard =====
+configure terminal
+interface range Gi1/0/1 - 10
+spanning-tree portfast
+spanning-tree bpduguard enable
+exit
+spanning-tree portfast default
+end
+show spanning-tree interface Gi1/0/1
+            
+
+! ===== Step 6 - By hand: Connect the forbidden switch =====
+! Take a 2960 as SW4. Connect SW4 Fa0/1 to SW3 Gi1/0/5. Wait 30 seconds.
+
+! ===== Step 7 - SW3: The port is closed. Read the reason =====
+show interfaces status
+            
+show logging | include BPDU
+            
+
+! ===== Step 8 - By hand: Remove SW4 =====
+! Delete the cable between SW4 and SW3.
+
+! ===== Step 9 - SW3: Open the port =====
+configure terminal
+interface Gi1/0/5
+shutdown
+no shutdown
+end
+
+! ===== Step 10 - SW1: Root Guard on SW1 =====
+configure terminal
+interface Gi1/0/24
+spanning-tree guard root
+end
+
+! ===== Step 11 - SW3: SW3 wants to be the root =====
+configure terminal
+spanning-tree vlan 10 priority 0
+end
+
+! ===== Step 12 - SW1: What does SW1 say? =====
+show spanning-tree vlan 10
+            
+
+! ===== Step 13 - SW3: Give up. Then Loop Guard =====
+configure terminal
+spanning-tree vlan 10 priority 32768
+spanning-tree loopguard default
+end
+show spanning-tree summary
+            
+
+! ===== Step 14 - SW3: Clean up: close and open the uplink once =====
+configure terminal
+interface Gi1/0/24
+shutdown
+no shutdown
+end

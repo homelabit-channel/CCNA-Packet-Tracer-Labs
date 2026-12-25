@@ -1,0 +1,289 @@
+! Episode 28: OSPF problems
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - R1: Prepare R1 =====
+enable
+configure terminal
+hostname R1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/2
+no switchport
+ip address 10.20.255.1 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/3
+no switchport
+ip address 10.20.255.9 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+exit
+router ospf 1
+router-id 1.1.1.1
+network 10.20.255.1 0.0.0.0 area 0
+network 10.20.255.9 0.0.0.0 area 0
+network 10.20.10.1 0.0.0.0 area 0
+exit
+interface Gi1/0/2
+ip ospf network point-to-point
+exit
+interface Gi1/0/3
+ip ospf network point-to-point
+end
+
+! ===== Step 2 - R2: Prepare R2 =====
+enable
+configure terminal
+hostname R2
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/1
+no switchport
+ip address 10.20.255.2 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/3
+no switchport
+ip address 10.20.255.5 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.40.1 255.255.255.0
+no shutdown
+exit
+router ospf 1
+router-id 2.2.2.2
+network 10.20.255.2 0.0.0.0 area 0
+network 10.20.255.5 0.0.0.0 area 0
+network 10.20.40.1 0.0.0.0 area 0
+exit
+interface Gi1/0/1
+ip ospf network point-to-point
+exit
+interface Gi1/0/3
+ip ospf network point-to-point
+end
+
+! ===== Step 3 - R3: Prepare R3 with the default route =====
+enable
+configure terminal
+hostname R3
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/1
+no switchport
+ip address 10.20.255.10 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/2
+no switchport
+ip address 10.20.255.6 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.50.1 255.255.255.0
+no shutdown
+exit
+router ospf 1
+router-id 3.3.3.3
+network 10.20.255.10 0.0.0.0 area 0
+network 10.20.255.6 0.0.0.0 area 0
+network 10.20.50.1 0.0.0.0 area 0
+exit
+interface Gi1/0/1
+ip ospf network point-to-point
+exit
+interface Gi1/0/2
+ip ospf network point-to-point
+exit
+interface Gi1/0/20
+no switchport
+ip address 203.0.113.2 255.255.255.0
+no shutdown
+exit
+ip route 0.0.0.0 0.0.0.0 Gi1/0/20 203.0.113.1
+router ospf 1
+default-information originate
+end
+
+! ===== Step 4 - R4: The provider =====
+enable
+configure terminal
+hostname R4
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface Gi0/0/0
+ip address 203.0.113.1 255.255.255.0
+no shutdown
+exit
+interface Loopback9
+ip address 9.9.9.9 255.255.255.255
+exit
+ip route 10.20.0.0 255.255.0.0 203.0.113.2
+end
+
+! ===== Step 5 - By hand: Wait =====
+! Wait 60 seconds.
+
+! ===== Step 6 - R1: The good state =====
+show ip route ospf
+            
+show ip route | include Gateway
+            
+show ip ospf neighbor
+            
+show ip ospf interface brief
+            
+show ip ospf interface Gi1/0/2
+            
+show ip protocols
+            
+
+! ===== Step 7 - PC1: The internet works =====
+ping 9.9.9.9
+
+! ===== Step 8 - R2: Fault 1: wrong area =====
+configure terminal
+router ospf 1
+no network 10.20.255.2 0.0.0.0 area 0
+network 10.20.255.2 0.0.0.0 area 1
+end
+show ip ospf interface brief
+            
+show ip ospf interface Gi1/0/1
+            
+
+! ===== Step 9 - By hand: Wait =====
+! Wait 45 seconds.
+
+! ===== Step 10 - R1: What does R1 see? =====
+show ip ospf neighbor
+            
+show logging | include OSPF
+            
+
+! ===== Step 11 - R2: Repair it =====
+configure terminal
+router ospf 1
+no network 10.20.255.2 0.0.0.0 area 1
+network 10.20.255.2 0.0.0.0 area 0
+end
+
+! ===== Step 12 - By hand: Wait =====
+! Wait 45 seconds.
+
+! ===== Step 13 - R1: Fault 2: other timers =====
+configure terminal
+interface Gi1/0/2
+ip ospf hello-interval 5
+end
+show ip ospf interface Gi1/0/2
+            
+
+! ===== Step 14 - By hand: Wait =====
+! Wait 60 seconds.
+
+! ===== Step 15 - R2: Compare =====
+show ip ospf interface Gi1/0/1
+            
+show ip ospf neighbor
+            
+
+! ===== Step 16 - R1: Repair it =====
+configure terminal
+interface Gi1/0/2
+no ip ospf hello-interval
+end
+
+! ===== Step 17 - By hand: Wait =====
+! Wait 45 seconds.
+
+! ===== Step 18 - R2: Fault 3: an access list blocks OSPF =====
+configure terminal
+ip access-list standard BLOCK-ALL
+deny any
+exit
+interface Gi1/0/1
+ip access-group BLOCK-ALL in
+end
+show access-lists
+            
+
+! ===== Step 19 - By hand: Wait =====
+! Wait 60 seconds.
+
+! ===== Step 20 - R1: What does R1 see? =====
+show ip ospf neighbor
+            
+
+! ===== Step 21 - R2: Repair it =====
+configure terminal
+interface Gi1/0/1
+no ip access-group BLOCK-ALL in
+exit
+no ip access-list standard BLOCK-ALL
+end
+
+! ===== Step 22 - By hand: Wait =====
+! Wait 45 seconds.
+
+! ===== Step 23 - R1: Fault 4: passive on the wrong port, and the repair =====
+configure terminal
+router ospf 1
+passive-interface Gi1/0/2
+end
+show ip ospf interface Gi1/0/2
+            
+show ip ospf neighbor
+            
+configure terminal
+router ospf 1
+no passive-interface Gi1/0/2
+end
+
+! ===== Step 24 - R2: Fault 5: another network type =====
+configure terminal
+interface Gi1/0/1
+no ip ospf network point-to-point
+end
+show ip ospf interface brief
+            
+
+! ===== Step 25 - By hand: Wait =====
+! Wait 60 seconds.
+
+! ===== Step 26 - R1: What does R1 see? =====
+show ip ospf neighbor
+            
+show ip ospf interface brief
+            
+show ip route ospf
+            
+
+! ===== Step 27 - R2: Repair it =====
+configure terminal
+interface Gi1/0/1
+ip ospf network point-to-point
+end

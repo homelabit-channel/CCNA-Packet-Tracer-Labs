@@ -1,0 +1,180 @@
+! Episode 41: DHCP snooping, DAI, RA guard
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Prepare SW1: the true DHCP server =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+vlan 10
+name Staff
+exit
+vlan 20
+name Guests
+exit
+vlan 99
+name Mgmt
+exit
+vlan 999
+name Native-Unused
+exit
+interface Gi1/0/23
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,99
+exit
+interface vlan 10
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+exit
+interface vlan 20
+ip address 10.20.20.1 255.255.255.0
+no shutdown
+exit
+ip dhcp excluded-address 10.20.10.1 10.20.10.20
+ip dhcp pool STAFF
+network 10.20.10.0 255.255.255.0
+default-router 10.20.10.1
+dns-server 10.20.10.70
+end
+
+! ===== Step 2 - SW2: Prepare SW2 =====
+enable
+configure terminal
+hostname SW2
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+vlan 10
+name Staff
+exit
+vlan 20
+name Guests
+exit
+vlan 99
+name Mgmt
+exit
+vlan 999
+name Native-Unused
+exit
+interface Gi1/0/23
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,99
+exit
+interface Gi1/0/1
+description PC1
+switchport mode access
+switchport access vlan 10
+exit
+interface Gi1/0/2
+description PC2
+switchport mode access
+switchport access vlan 10
+exit
+interface Gi1/0/5
+description Desk 5
+switchport mode access
+switchport access vlan 10
+end
+
+! ===== Step 3 - By hand: The false DHCP server =====
+! On ROGUE, tab Services, DHCP on. Change the pool serverPool: gateway 10.20.10.66, DNS 10.20.10.66, start address 10.20.10.200, mask 255.255.255.0. Click Save.
+
+! ===== Step 4 - By hand: Wait =====
+! Wait 30 seconds.
+
+! ===== Step 5 - PC1: Before the protection: who answers? Type it 3 times =====
+ipconfig /release
+ipconfig /renew
+
+! ===== Step 6 - SW2: DHCP snooping =====
+configure terminal
+interface Gi1/0/23
+ip dhcp snooping trust
+exit
+ip dhcp snooping vlan 10,20
+no ip dhcp snooping information option
+ip dhcp snooping
+interface range Gi1/0/1 - 12
+ip dhcp snooping limit rate 10
+end
+
+! ===== Step 7 - PC1: Now only the true one answers =====
+ipconfig /release
+ipconfig /renew
+
+! ===== Step 8 - SW2: See it =====
+show ip dhcp snooping binding
+            
+show ip dhcp snooping
+            
+
+! ===== Step 9 - SW2: ARP inspection =====
+configure terminal
+interface Gi1/0/23
+ip arp inspection trust
+exit
+ip arp inspection vlan 10,20
+end
+show ip arp inspection interfaces
+            
+show ip arp inspection statistics vlan 10
+            
+
+! ===== Step 10 - By hand: Fix address =====
+! On PC1: IP Configuration, Static, address 10.20.10.99, mask 255.255.255.0.
+
+! ===== Step 11 - PC1: The switch does not know this address =====
+ping 10.20.10.1
+
+! ===== Step 12 - SW2: Look at the counters =====
+show ip arp inspection statistics vlan 10
+            
+
+! ===== Step 13 - SW2: Fault: the uplink is not trusted =====
+configure terminal
+interface Gi1/0/23
+no ip dhcp snooping trust
+end
+show ip dhcp snooping
+            
+
+! ===== Step 14 - By hand: DHCP again =====
+! On PC1: IP Configuration, DHCP.
+
+! ===== Step 15 - SW2: Repair it =====
+configure terminal
+interface Gi1/0/23
+ip dhcp snooping trust
+exit
+ip dhcp snooping database flash:snooping.db
+interface Gi1/0/5
+ip arp inspection limit rate 50
+end
+show interfaces status
+            
+
+! ===== Step 16 - SW2: RA guard =====
+configure terminal
+ipv6 nd raguard policy HOST
+device-role host
+exit
+ipv6 nd raguard policy ROUTER
+device-role router
+exit
+interface Gi1/0/1
+ipv6 nd raguard attach-policy HOST
+interface Gi1/0/2
+ipv6 nd raguard attach-policy HOST
+end
+show ipv6 nd raguard policy
+            

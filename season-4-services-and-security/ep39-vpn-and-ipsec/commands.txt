@@ -1,0 +1,123 @@
+! Episode 39: VPN and IPsec
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - R1: Prepare R1 =====
+enable
+configure terminal
+hostname R1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface Gi0/0/0
+ip address 203.0.113.2 255.255.255.0
+no shutdown
+exit
+interface Gi0/0/1
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+end
+
+! ===== Step 2 - R2: Prepare R2 =====
+enable
+configure terminal
+hostname R2
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface Gi0/0/0
+ip address 203.0.113.3 255.255.255.0
+no shutdown
+exit
+interface Gi0/0/1
+ip address 10.20.40.1 255.255.255.0
+no shutdown
+end
+
+! ===== Step 3 - R1: Security license on R1 =====
+configure terminal
+license boot level securityk9
+
+! ===== Step 4 - By hand: Restart R1 =====
+! On R1, type these lines. Press Enter at the questions.
+! end
+! copy running-config startup-config
+! reload
+! The restart takes about 20 seconds.
+
+! ===== Step 5 - R2: Security license on R2 =====
+configure terminal
+license boot level securityk9
+
+! ===== Step 6 - By hand: Restart R2 =====
+! Do the same on R2.
+! end
+! copy running-config startup-config
+! reload
+
+! ===== Step 7 - R1: The VPN on R1 =====
+configure terminal
+crypto isakmp policy 10
+encryption aes 256
+hash sha
+authentication pre-share
+group 5
+exit
+crypto isakmp key LabKey-Change-Me address 203.0.113.3
+crypto ipsec transform-set OLD esp-aes 256 esp-sha-hmac
+ip access-list extended VPN-NETS
+permit ip 10.20.10.0 0.0.0.255 10.20.40.0 0.0.0.255
+exit
+crypto map MAP 10 ipsec-isakmp
+set peer 203.0.113.3
+set transform-set OLD
+match address VPN-NETS
+exit
+interface Gi0/0/0
+crypto map MAP
+exit
+ip route 10.20.40.0 255.255.255.0 203.0.113.3
+end
+
+! ===== Step 8 - R2: The VPN on R2 =====
+configure terminal
+crypto isakmp policy 10
+encryption aes 256
+hash sha
+authentication pre-share
+group 5
+exit
+crypto isakmp key LabKey-Change-Me address 203.0.113.2
+crypto ipsec transform-set OLD esp-aes 256 esp-sha-hmac
+ip access-list extended VPN-NETS
+permit ip 10.20.40.0 0.0.0.255 10.20.10.0 0.0.0.255
+exit
+crypto map MAP 10 ipsec-isakmp
+set peer 203.0.113.2
+set transform-set OLD
+match address VPN-NETS
+exit
+interface Gi0/0/0
+crypto map MAP
+exit
+ip route 10.20.10.0 255.255.255.0 203.0.113.2
+end
+
+! ===== Step 9 - PC1: Send something. The first 3 pings can be lost =====
+ping 10.20.40.11
+tracert 10.20.40.11
+
+! ===== Step 10 - R1: Read the tunnel =====
+show crypto isakmp sa
+            
+show crypto ipsec sa
+            
+
+! ===== Step 11 - By hand: Look inside =====
+! 1. Click Simulation. Leave all filters on.
+! 2. Ping from PC1 to PC2.
+! 3. Open the packet between R1 and R2: protocol 50, ESP.

@@ -1,0 +1,170 @@
+! Episode 18: EtherChannel with LACP
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Bundle 1 on SW1 =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+vlan 10
+name Staff
+exit
+vlan 20
+name Guests
+exit
+vlan 30
+name Voice
+exit
+vlan 99
+name Mgmt
+exit
+vlan 999
+name Native-Unused
+exit
+interface Gi1/0/1
+description PC1
+switchport mode access
+switchport access vlan 10
+exit
+interface range Gi1/0/19 - 20
+shutdown
+channel-group 1 mode active
+exit
+interface Port-channel 1
+description Bundle to SW2
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,99
+exit
+interface range Gi1/0/19 - 20
+no shutdown
+end
+
+! ===== Step 2 - SW2: Bundle 1 on SW2 =====
+enable
+configure terminal
+hostname SW2
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+vlan 10
+name Staff
+exit
+vlan 20
+name Guests
+exit
+vlan 30
+name Voice
+exit
+vlan 99
+name Mgmt
+exit
+vlan 999
+name Native-Unused
+exit
+interface Gi1/0/2
+description PC2
+switchport mode access
+switchport access vlan 10
+exit
+interface range Gi1/0/19 - 20
+shutdown
+channel-group 1 mode active
+exit
+interface Port-channel 1
+description Bundle to SW1
+switchport mode trunk
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,99
+exit
+interface range Gi1/0/19 - 20
+no shutdown
+end
+
+! ===== Step 3 - By hand: Now connect the cables =====
+! Connect the 4 cables: 17 to 17, 18 to 18, 19 to 19, 20 to 20. Wait 30 seconds.
+
+! ===== Step 4 - SW1: Look at bundle 1 =====
+show etherchannel summary
+            
+show lacp neighbor
+            
+show spanning-tree vlan 10
+            
+show interfaces trunk
+            
+
+! ===== Step 5 - PC1: Start this ping, and let it run =====
+ping -t 10.20.10.12
+
+! ===== Step 6 - SW1: Pull one cable, look, and connect it again. Then stop the ping with Ctrl+C =====
+configure terminal
+interface Gi1/0/19
+shutdown
+end
+show etherchannel summary
+            
+show interfaces Port-channel 1 | include BW
+            
+configure terminal
+interface Gi1/0/19
+no shutdown
+end
+
+! ===== Step 7 - SW1: Bundle 2 (layer 3) on SW1 =====
+configure terminal
+ip routing
+interface range Gi1/0/17 - 18
+no switchport
+channel-group 2 mode active
+no shutdown
+exit
+interface Port-channel 2
+ip address 10.20.255.1 255.255.255.252
+no shutdown
+end
+show etherchannel summary
+            
+
+! ===== Step 8 - SW2: Bundle 2 (layer 3) on SW2 =====
+configure terminal
+ip routing
+interface range Gi1/0/17 - 18
+no switchport
+channel-group 2 mode active
+no shutdown
+exit
+interface Port-channel 2
+ip address 10.20.255.2 255.255.255.252
+no shutdown
+end
+show etherchannel summary
+            
+
+! ===== Step 9 - SW1: Test bundle 2 =====
+ping 10.20.255.2
+
+! ===== Step 10 - SW1: Fault: one port is different =====
+configure terminal
+interface Gi1/0/20
+switchport trunk allowed vlan 10,20
+end
+show etherchannel summary
+            
+
+! ===== Step 11 - SW1: Repair it =====
+configure terminal
+interface Gi1/0/20
+switchport trunk allowed vlan 10,20,30,99
+interface Port-channel 1
+switchport trunk allowed vlan add 40
+end
+show etherchannel summary
+            

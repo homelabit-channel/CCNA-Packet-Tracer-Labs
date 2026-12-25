@@ -1,0 +1,29 @@
+! Episode 02: How data travels
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Prepare the switch =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface vlan 1
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+end
+
+! ===== Step 2 - PC1: Test from bottom to top =====
+ipconfig
+ping 10.20.10.12
+ping 10.20.10.1
+arp -a
+
+! ===== Step 3 - By hand: Simulation Mode =====
+! 1. Click Simulation at the bottom right.
+! 2. Open Edit Filters. Leave only ARP and ICMP on.
+! 3. On PC1, Command Prompt, type arp -d and then ping -n 1 10.20.10.12.
+! 4. Click Play. Click a packet at SW1 and at PC2 to open it.

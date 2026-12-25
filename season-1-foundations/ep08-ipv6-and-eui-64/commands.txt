@@ -1,0 +1,53 @@
+! Episode 08: IPv6 and EUI-64
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: IPv6 on the switch =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ipv6 unicast-routing
+interface vlan 1
+ipv6 address 2001:db8:20:10::1/64
+ipv6 address fe80::1 link-local
+ipv6 nd ra suppress
+no shutdown
+end
+show ipv6 interface vlan 1
+            
+
+! ===== Step 2 - PC1: Test =====
+ipv6config
+ping 2001:db8:20:10::1
+
+! ===== Step 3 - SW1: EUI-64: the switch builds the address =====
+show ipv6 neighbors
+            
+configure terminal
+interface vlan 1
+no ipv6 address fe80::1 link-local
+ipv6 address 2001:db8:20:99::/64 eui-64
+end
+show interfaces vlan 1 | include bia
+            
+show ipv6 interface vlan 1
+            
+configure terminal
+interface vlan 1
+no ipv6 address 2001:db8:20:99::/64 eui-64
+ipv6 address fe80::1 link-local
+end
+
+! ===== Step 4 - By hand: Fault: one wrong digit =====
+! On PC1: Desktop, IP Configuration. Change the IPv6 address to 2001:db8:20:1::11.
+
+! ===== Step 5 - PC1: See the fault =====
+ping 2001:db8:20:10::1
+
+! ===== Step 6 - By hand: Repair it =====
+! Set the IPv6 address of PC1 back to 2001:db8:20:10::11. The ping works again.

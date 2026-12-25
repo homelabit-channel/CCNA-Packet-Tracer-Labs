@@ -1,0 +1,212 @@
+! Episode 26: Configure OSPFv2
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - R1: R1: OSPF with network lines =====
+enable
+configure terminal
+hostname R1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/2
+no switchport
+ip address 10.20.255.1 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/3
+no switchport
+ip address 10.20.255.9 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+exit
+router ospf 1
+router-id 1.1.1.1
+network 10.20.255.0 0.0.0.3 area 0
+network 10.20.255.8 0.0.0.3 area 0
+network 10.20.10.0 0.0.0.255 area 0
+end
+
+! ===== Step 2 - R2: R2: OSPF =====
+enable
+configure terminal
+hostname R2
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/1
+no switchport
+ip address 10.20.255.2 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/3
+no switchport
+ip address 10.20.255.5 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.40.1 255.255.255.0
+no shutdown
+exit
+router ospf 1
+router-id 2.2.2.2
+network 10.20.255.2 0.0.0.0 area 0
+network 10.20.255.5 0.0.0.0 area 0
+network 10.20.40.1 0.0.0.0 area 0
+end
+
+! ===== Step 3 - R3: R3: OSPF =====
+enable
+configure terminal
+hostname R3
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/1
+no switchport
+ip address 10.20.255.10 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/2
+no switchport
+ip address 10.20.255.6 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.50.1 255.255.255.0
+no shutdown
+exit
+router ospf 1
+router-id 3.3.3.3
+network 10.20.255.10 0.0.0.0 area 0
+network 10.20.255.6 0.0.0.0 area 0
+network 10.20.50.1 0.0.0.0 area 0
+end
+
+! ===== Step 4 - By hand: Wait =====
+! Wait 60 seconds.
+
+! ===== Step 5 - R1: The neighbors =====
+show ip ospf neighbor
+            
+
+! ===== Step 6 - R1: DR: raise the priority =====
+configure terminal
+interface Gi1/0/2
+ip ospf priority 100
+end
+
+! ===== Step 7 - R1: A new election: port off on R1 =====
+configure terminal
+interface Gi1/0/2
+shutdown
+end
+
+! ===== Step 8 - R2: Port off on R2 =====
+configure terminal
+interface Gi1/0/1
+shutdown
+end
+
+! ===== Step 9 - R1: Port on again on R1 =====
+configure terminal
+interface Gi1/0/2
+no shutdown
+end
+
+! ===== Step 10 - R2: Port on again on R2 =====
+configure terminal
+interface Gi1/0/1
+no shutdown
+end
+
+! ===== Step 11 - By hand: Wait =====
+! Wait 60 seconds.
+
+! ===== Step 12 - R1: Who is the DR? Then point-to-point on R1 =====
+show ip ospf interface brief
+            
+show ip ospf neighbor
+            
+configure terminal
+interface Gi1/0/2
+ip ospf network point-to-point
+interface Gi1/0/3
+ip ospf network point-to-point
+end
+
+! ===== Step 13 - R2: Point-to-point on R2 =====
+configure terminal
+interface Gi1/0/1
+ip ospf network point-to-point
+interface Gi1/0/3
+ip ospf network point-to-point
+end
+
+! ===== Step 14 - R3: Point-to-point on R3 =====
+configure terminal
+interface Gi1/0/1
+ip ospf network point-to-point
+interface Gi1/0/2
+ip ospf network point-to-point
+end
+
+! ===== Step 15 - By hand: Wait =====
+! Wait 60 seconds.
+
+! ===== Step 16 - R1: Passive interface =====
+show ip ospf neighbor
+            
+configure terminal
+router ospf 1
+passive-interface Gi1/0/10
+passive-interface default
+no passive-interface Gi1/0/2
+no passive-interface Gi1/0/3
+end
+show ip protocols
+            
+show ip route 10.20.50.0
+            
+
+! ===== Step 17 - PC1: Start this ping, and let it run =====
+ping -t 10.20.50.80
+
+! ===== Step 18 - R1: Break the direct way =====
+configure terminal
+interface Gi1/0/3
+shutdown
+end
+
+! ===== Step 19 - By hand: Wait =====
+! Wait 20 seconds.
+
+! ===== Step 20 - R1: The new way =====
+show ip route 10.20.50.0
+            
+show ip route ospf
+            
+
+! ===== Step 21 - By hand: Count the lost pings =====
+! On PC1, stop the ping with Ctrl+C. Read the number of lost pings.
+
+! ===== Step 22 - R1: Bring it back =====
+configure terminal
+interface Gi1/0/3
+no shutdown
+end

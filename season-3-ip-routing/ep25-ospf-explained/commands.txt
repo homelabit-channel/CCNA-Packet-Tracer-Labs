@@ -1,0 +1,157 @@
+! Episode 25: OSPF explained
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - R1: Prepare R1 =====
+enable
+configure terminal
+hostname R1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/2
+no switchport
+ip address 10.20.255.1 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/3
+no switchport
+ip address 10.20.255.9 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+end
+
+! ===== Step 2 - R2: Prepare R2 =====
+enable
+configure terminal
+hostname R2
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/1
+no switchport
+ip address 10.20.255.2 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/3
+no switchport
+ip address 10.20.255.5 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.40.1 255.255.255.0
+no shutdown
+end
+
+! ===== Step 3 - R3: Prepare R3 =====
+enable
+configure terminal
+hostname R3
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/1
+no switchport
+ip address 10.20.255.10 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/2
+no switchport
+ip address 10.20.255.6 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.50.1 255.255.255.0
+no shutdown
+end
+
+! ===== Step 4 - R2: OSPF on R2 =====
+configure terminal
+router ospf 1
+router-id 2.2.2.2
+network 10.20.255.2 0.0.0.0 area 0
+network 10.20.40.1 0.0.0.0 area 0
+end
+
+! ===== Step 5 - R1: OSPF on R1: the first neighbor =====
+configure terminal
+router ospf 1
+router-id 1.1.1.1
+network 10.20.255.1 0.0.0.0 area 0
+end
+
+! ===== Step 6 - By hand: Wait =====
+! Wait 60 seconds. R1 prints a message: from LOADING to FULL, Loading Done.
+
+! ===== Step 7 - R1: Neighbor, database, route =====
+show ip ospf neighbor
+            
+configure terminal
+router ospf 1
+network 10.20.10.1 0.0.0.0 area 0
+end
+show ip ospf database
+            
+show ip route ospf
+            
+
+! ===== Step 8 - R3: R3 joins =====
+configure terminal
+router ospf 1
+router-id 3.3.3.3
+network 10.20.255.10 0.0.0.0 area 0
+network 10.20.255.6 0.0.0.0 area 0
+network 10.20.50.1 0.0.0.0 area 0
+end
+
+! ===== Step 9 - R1: R1 to R3 =====
+configure terminal
+router ospf 1
+network 10.20.255.9 0.0.0.0 area 0
+end
+
+! ===== Step 10 - R2: R2 to R3 =====
+configure terminal
+router ospf 1
+network 10.20.255.5 0.0.0.0 area 0
+end
+
+! ===== Step 11 - By hand: Wait =====
+! Wait 60 seconds.
+
+! ===== Step 12 - R1: Change the cost, and see the way =====
+show ip ospf neighbor
+            
+show ip ospf interface brief
+            
+show ip route 10.20.50.0
+            
+configure terminal
+interface Gi1/0/3
+ip ospf cost 50
+end
+show ip ospf interface brief
+            
+show ip route 10.20.50.0
+            
+configure terminal
+interface Gi1/0/3
+no ip ospf cost
+end
+show ip route 10.20.50.0
+            

@@ -1,0 +1,176 @@
+! Episode 24: Floating routes and faults
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - R1: Prepare R1 =====
+enable
+configure terminal
+hostname R1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/2
+no switchport
+ip address 10.20.255.1 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/3
+no switchport
+ip address 10.20.255.9 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+exit
+ip route 10.20.50.0 255.255.255.0 Gi1/0/3 10.20.255.10
+ip route 10.20.40.0 255.255.255.0 Gi1/0/2 10.20.255.2
+end
+
+! ===== Step 2 - R2: Prepare R2 =====
+enable
+configure terminal
+hostname R2
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/1
+no switchport
+ip address 10.20.255.2 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/3
+no switchport
+ip address 10.20.255.5 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.40.1 255.255.255.0
+no shutdown
+exit
+ip route 10.20.10.0 255.255.255.0 Gi1/0/1 10.20.255.1
+ip route 10.20.50.0 255.255.255.0 Gi1/0/3 10.20.255.6
+end
+
+! ===== Step 3 - R3: Prepare R3 =====
+enable
+configure terminal
+hostname R3
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+interface Gi1/0/1
+no switchport
+ip address 10.20.255.10 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/2
+no switchport
+ip address 10.20.255.6 255.255.255.252
+no shutdown
+exit
+interface Gi1/0/10
+no switchport
+ip address 10.20.50.1 255.255.255.0
+no shutdown
+exit
+ip route 10.20.10.0 255.255.255.0 Gi1/0/1 10.20.255.9
+ip route 10.20.40.0 255.255.255.0 Gi1/0/2 10.20.255.5
+end
+
+! ===== Step 4 - By hand: Wait =====
+! Wait 30 seconds.
+
+! ===== Step 5 - PC1: Does it work before we start? =====
+ping 10.20.50.80
+tracert 10.20.50.80
+
+! ===== Step 6 - R1: Spare route on R1 =====
+configure terminal
+ip route 10.20.50.0 255.255.255.0 10.20.255.2 5
+end
+show ip route 10.20.50.0
+            
+show running-config | include ip route
+            
+
+! ===== Step 7 - R3: Spare route on R3 =====
+configure terminal
+ip route 10.20.10.0 255.255.255.0 10.20.255.5 5
+end
+show running-config | include ip route
+            
+
+! ===== Step 8 - PC1: Start this ping, and let it run =====
+ping -t 10.20.50.80
+
+! ===== Step 9 - R1: Break the main way =====
+configure terminal
+interface Gi1/0/3
+shutdown
+end
+show ip route static
+            
+
+! ===== Step 10 - By hand: Wait =====
+! Wait 30 seconds.
+
+! ===== Step 11 - PC1: Stop the ping with Ctrl+C. Look at the new way =====
+tracert 10.20.50.80
+
+! ===== Step 12 - R1: Bring it back. Fault 1: wrong next hop =====
+configure terminal
+interface Gi1/0/3
+no shutdown
+exit
+no ip route 10.20.50.0 255.255.255.0 Gi1/0/3 10.20.255.10
+ip route 10.20.50.0 255.255.255.0 Gi1/0/3 10.20.255.11
+end
+show ip route static
+            
+
+! ===== Step 13 - PC1: See fault 1 =====
+ping 10.20.50.80
+
+! ===== Step 14 - R1: Repair it. Fault 2: the wrong summary =====
+configure terminal
+no ip route 10.20.50.0 255.255.255.0 Gi1/0/3 10.20.255.11
+ip route 10.20.50.0 255.255.255.0 Gi1/0/3 10.20.255.10
+ip route 10.20.0.0 255.255.0.0 Gi1/0/2 10.20.255.2
+end
+show ip route static
+            
+
+! ===== Step 15 - R1: Repair it. Fault 3: the loop (R1) =====
+configure terminal
+no ip route 10.20.0.0 255.255.0.0 Gi1/0/2 10.20.255.2
+ip route 0.0.0.0 0.0.0.0 10.20.255.10
+end
+show running-config | include 0.0.0.0 0.0.0.0
+            
+
+! ===== Step 16 - R3: Fault 3: the loop (R3) =====
+configure terminal
+ip route 0.0.0.0 0.0.0.0 10.20.255.9
+end
+show running-config | include 0.0.0.0 0.0.0.0
+            
+
+! ===== Step 17 - PC1: See the loop (stop with Ctrl+C after 8 lines) =====
+tracert 10.20.60.5
+
+! ===== Step 18 - R3: Repair it =====
+configure terminal
+no ip route 0.0.0.0 0.0.0.0 10.20.255.9
+end

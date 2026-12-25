@@ -1,0 +1,75 @@
+! Episode 04: Cables and ports
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Prepare, then look at all ports =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface Gi1/0/1
+description PC1
+interface Gi1/0/2
+description PC2
+interface Gi1/0/4
+shutdown
+end
+show interfaces status
+            
+show interfaces Gi1/0/1
+            
+show interfaces Gi1/0/1 | include CRC
+            
+
+! ===== Step 2 - SW1: Set a fixed speed, and look at the port =====
+configure terminal
+interface Gi1/0/2
+speed 100
+end
+show interfaces status
+            
+show interfaces Gi1/0/2 | include duplex
+            
+
+! ===== Step 3 - PC1: Does it still work? =====
+ping 10.20.10.12
+
+! ===== Step 4 - SW1: Back to automatic, then test the cable =====
+configure terminal
+interface Gi1/0/2
+speed auto
+end
+test cable-diagnostics tdr interface Gi1/0/2
+show cable-diagnostics tdr interface Gi1/0/2
+            
+
+! ===== Step 5 - SW1: A port that is err-disabled =====
+configure terminal
+interface Gi1/0/2
+switchport mode access
+switchport port-security
+switchport port-security mac-address 0000.5e00.5399
+end
+
+! ===== Step 6 - PC1: Send something, so the port closes =====
+ping 10.20.10.12
+
+! ===== Step 7 - By hand: PC2 must talk too =====
+! On PC2, Command Prompt, type ping 10.20.10.11.
+
+! ===== Step 8 - SW1: Read the reason, and repair =====
+show interfaces status
+            
+configure terminal
+interface Gi1/0/2
+no switchport port-security
+no switchport port-security mac-address 0000.5e00.5399
+shutdown
+no shutdown
+end
+show interfaces status
+            

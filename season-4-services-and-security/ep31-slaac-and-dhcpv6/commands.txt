@@ -1,0 +1,126 @@
+! Episode 31: SLAAC and DHCPv6
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Prepare SW1: SLAAC =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+ip routing
+ipv6 unicast-routing
+vlan 10
+name Staff
+exit
+interface Gi1/0/1
+description PC1
+switchport mode access
+switchport access vlan 10
+exit
+interface Gi1/0/2
+description PC2
+switchport mode access
+switchport access vlan 10
+exit
+interface Gi1/0/10
+description DEB01
+switchport mode access
+switchport access vlan 10
+exit
+interface vlan 10
+ipv6 address 2001:db8:20:10::1/64
+ipv6 address fe80::1 link-local
+no ipv6 nd ra suppress
+ipv6 nd ra dns server 2001:db8:20:10::70
+no shutdown
+end
+show ipv6 interface vlan 10
+            
+
+! ===== Step 2 - By hand: The PCs =====
+! PC1 and PC2: Desktop, IP Configuration, IPv6: Automatic.
+
+! ===== Step 3 - SW1: Close and open the interface once =====
+configure terminal
+interface vlan 10
+shutdown
+no shutdown
+end
+
+! ===== Step 4 - By hand: Wait =====
+! Wait 20 seconds.
+
+! ===== Step 5 - PC1: What did PC1 get? =====
+ipv6config /all
+ping 2001:db8:20:10::1
+
+! ===== Step 6 - SW1: Stateless DHCPv6 =====
+configure terminal
+ipv6 dhcp pool INFO-ONLY
+dns-server 2001:db8:20:10::70
+domain-name homelabit.local
+exit
+interface vlan 10
+ipv6 dhcp server INFO-ONLY
+ipv6 nd other-config-flag
+end
+show ipv6 interface vlan 10
+            
+show ipv6 dhcp pool
+            
+show ipv6 dhcp binding
+            
+
+! ===== Step 7 - By hand: Ask again =====
+! On PC1, change IPv6 to Static, and then to Automatic again.
+! PC1 can be without an address for about 3 minutes. It waits for the next message of the switch, and this comes every 200 seconds. This is normal here.
+
+! ===== Step 8 - PC1: The domain name is new =====
+ipv6config /all
+
+! ===== Step 9 - SW1: Stateful DHCPv6 =====
+configure terminal
+ipv6 dhcp pool STAFF6
+address prefix 2001:db8:20:10::/64
+dns-server 2001:db8:20:10::70
+exit
+interface vlan 10
+no ipv6 dhcp server INFO-ONLY
+ipv6 dhcp server STAFF6
+ipv6 nd managed-config-flag
+end
+show ipv6 interface vlan 10
+            
+
+! ===== Step 10 - By hand: Ask again =====
+! On PC1, change IPv6 to Static, and then to Automatic again.
+! PC1 can be without an address for about 3 minutes. It waits for the next message of the switch, and this comes every 200 seconds. This is normal here.
+
+! ===== Step 11 - PC1: The address comes from the server =====
+ipv6config /all
+
+! ===== Step 12 - SW1: Is it in the table? Then fault 1: no router advertisement =====
+show ipv6 dhcp binding
+            
+configure terminal
+interface vlan 10
+ipv6 nd ra suppress
+end
+show ipv6 interface vlan 10
+            
+
+! ===== Step 13 - SW1: Repair it. Then fault 2: the flags are missing =====
+configure terminal
+interface vlan 10
+no ipv6 nd ra suppress
+no ipv6 nd managed-config-flag
+no ipv6 nd other-config-flag
+end
+show ipv6 interface vlan 10
+            
+show running-config
+            

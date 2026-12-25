@@ -1,0 +1,141 @@
+! Episode 13: Trunks
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Prepare SW1 =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+vlan 10
+name Staff
+exit
+vlan 20
+name Guests
+exit
+vlan 30
+name Voice
+exit
+vlan 99
+name Mgmt
+exit
+interface Gi1/0/1
+description PC1
+switchport mode access
+switchport access vlan 10
+exit
+interface Gi1/0/3
+description PC3
+switchport mode access
+switchport access vlan 20
+end
+show interfaces Gi1/0/23 switchport
+            
+
+! ===== Step 2 - SW2: Prepare SW2 =====
+enable
+configure terminal
+hostname SW2
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+vlan 10
+name Staff
+exit
+vlan 20
+name Guests
+exit
+vlan 30
+name Voice
+exit
+vlan 99
+name Mgmt
+exit
+interface Gi1/0/2
+description PC2
+switchport mode access
+switchport access vlan 10
+exit
+interface Gi1/0/4
+description PC4
+switchport mode access
+switchport access vlan 20
+end
+
+! ===== Step 3 - PC1: Before the trunk (it should fail) =====
+ping 10.20.10.12
+
+! ===== Step 4 - SW1: Make the trunk on SW1 =====
+configure terminal
+interface Gi1/0/23
+description Trunk to SW2
+switchport mode trunk
+switchport nonegotiate
+end
+
+! ===== Step 5 - SW2: Make the trunk on SW2 =====
+configure terminal
+interface Gi1/0/23
+description Trunk to SW1
+switchport mode trunk
+switchport nonegotiate
+end
+
+! ===== Step 6 - SW1: Look at it =====
+show interfaces trunk
+            
+
+! ===== Step 7 - PC1: Now it works =====
+ping 10.20.10.12
+
+! ===== Step 8 - SW1: Safer: native VLAN and allowed list =====
+configure terminal
+vlan 999
+name Native-Unused
+interface Gi1/0/23
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,99
+switchport trunk allowed vlan add 40
+end
+show interfaces trunk
+            
+
+! ===== Step 9 - SW2: Fault 1: SW2 still has native VLAN 1. Wait one minute, then: =====
+show interfaces trunk
+            
+show logging | include NATIVE
+            
+configure terminal
+vlan 999
+name Native-Unused
+interface Gi1/0/23
+switchport trunk native vlan 999
+switchport trunk allowed vlan 10,20,30,40,99
+end
+show interfaces trunk
+            
+
+! ===== Step 10 - SW1: Fault 2: the word add is forgotten =====
+configure terminal
+interface Gi1/0/23
+switchport trunk allowed vlan 40
+end
+show interfaces trunk
+            
+
+! ===== Step 11 - PC1: See fault 2 =====
+ping 10.20.10.12
+
+! ===== Step 12 - SW1: Repair it =====
+configure terminal
+interface Gi1/0/23
+switchport trunk allowed vlan 10,20,30,40,99
+end
+show interfaces trunk
+            

@@ -1,0 +1,157 @@
+! Episode 15: Inter-VLAN routing
+! All commands of the lab, in order. Lines with ! are only comments.
+! After a show command there is a line with 12 spaces. It answers --More--.
+
+! ===== Step 1 - SW1: Prepare SW1 (switch only, no routing) =====
+enable
+configure terminal
+hostname SW1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+vlan 10
+name Staff
+exit
+vlan 20
+name Guests
+exit
+vlan 99
+name Mgmt
+exit
+interface Gi1/0/1
+description PC1
+switchport mode access
+switchport access vlan 10
+exit
+interface Gi1/0/3
+description PC3
+switchport mode access
+switchport access vlan 20
+exit
+interface Gi1/0/22
+switchport mode trunk
+switchport trunk allowed vlan 10,20
+end
+
+! ===== Step 2 - R1: Lab 1: router on a stick =====
+enable
+configure terminal
+hostname R1
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface Gi0/0/1
+no shutdown
+interface Gi0/0/1.10
+encapsulation dot1q 10
+ip address 10.20.10.1 255.255.255.0
+interface Gi0/0/1.20
+encapsulation dot1q 20
+ip address 10.20.20.1 255.255.255.0
+end
+show ip interface brief
+            
+show ip route connected
+            
+
+! ===== Step 3 - PC1: Test lab 1 =====
+ping 10.20.10.1
+ping 10.20.20.13
+tracert 10.20.20.13
+
+! ===== Step 4 - SW1: Lab 2: the switch routes, and R1 is cut off =====
+configure terminal
+interface Gi1/0/22
+shutdown
+exit
+ip routing
+interface vlan 10
+ip address 10.20.10.1 255.255.255.0
+no shutdown
+interface vlan 20
+ip address 10.20.20.1 255.255.255.0
+no shutdown
+end
+show ip interface brief | include Vlan
+            
+show ip route connected
+            
+
+! ===== Step 5 - PC1: Test lab 2 =====
+ping 10.20.10.1
+ping 10.20.20.1
+ping 10.20.20.13
+tracert 10.20.20.13
+
+! ===== Step 6 - By hand: A second cable for lab 3 =====
+! Connect a second cable: R1 Gi0/0/0 to SW1 Gi1/0/24.
+
+! ===== Step 7 - R1: Lab 3: the other side =====
+configure terminal
+interface Gi0/0/0
+ip address 10.20.255.2 255.255.255.252
+no shutdown
+end
+
+! ===== Step 8 - SW1: Lab 3: a routed port =====
+configure terminal
+interface Gi1/0/24
+no switchport
+ip address 10.20.255.1 255.255.255.252
+no shutdown
+end
+show interfaces status
+            
+show ip interface brief | include 10.20.255
+            
+configure terminal
+interface Gi1/0/24
+no ip address
+switchport
+end
+
+! ===== Step 9 - SW1: Fault 1: ip routing is missing =====
+configure terminal
+no ip routing
+end
+show ip route
+            
+
+! ===== Step 10 - PC1: See fault 1 =====
+ping 10.20.10.1
+ping 10.20.20.13
+
+! ===== Step 11 - SW1: Repair it. Fault 2: the SVI is down =====
+configure terminal
+ip routing
+interface vlan 20
+shutdown
+end
+show ip interface brief | include Vlan20
+            
+configure terminal
+interface vlan 20
+no shutdown
+interface Gi1/0/3
+shutdown
+end
+show ip interface brief | include Vlan20
+            
+configure terminal
+interface Gi1/0/3
+no shutdown
+end
+
+! ===== Step 12 - By hand: Fault 3: no gateway on the PC =====
+! On PC1: Desktop, IP Configuration. Delete the default gateway.
+
+! ===== Step 13 - PC1: See fault 3 =====
+ipconfig
+ping 10.20.20.13
+
+! ===== Step 14 - By hand: Repair it =====
+! Set the gateway of PC1 back to 10.20.10.1. The ping to PC3 works again.
